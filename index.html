@@ -42,7 +42,9 @@
       <button type="button" class="key" data-key="0" aria-label="0">0</button>
       <button type="button" class="key key--equals" data-key="=" aria-label="equals">=</button>
     </div>
-    <ol class="history" data-role="history"></ol>
+    <!-- The markers are styled away, and WebKit drops the implicit list role from a list
+         without markers, so the role is named here rather than left implicit. -->
+    <ol class="history" data-role="history" role="list"></ol>
   </main>
   <script type="module" src="src/main.js"></script>
 </body>
