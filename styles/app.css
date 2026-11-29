@@ -96,7 +96,10 @@ body {
 }
 
 /* Four rows fill the viewport; history is the only region that scrolls, and the single
-   minmax(0, 1fr) column stops a long value from widening the page at 360px. */
+   minmax(0, 1fr) column stops a long value from widening the page at 360px. The last
+   row's 0.34fr splits the free height with the keypad's 1fr: 0.34 / 1.34, about a
+   quarter, the keypad taking the rest, so four history rows at 1280 x 800 stay visible
+   while the keys keep their height; raising the share takes that height from them. */
 .page {
   block-size: 100dvh;
   display: grid;

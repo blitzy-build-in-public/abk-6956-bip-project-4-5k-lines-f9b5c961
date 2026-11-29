@@ -21,12 +21,10 @@ ES modules from `file://`, so the page has no `file://` code path and needs none
 npm test
 ```
 
-`package.json` defines that script as `node --test`, which runs every `tests/*.test.js` file on Node.js
-20 LTS or newer, with `git` on `PATH`, because the guardrails test lists the tracked files through
-`git ls-files --cached --others --exclude-standard`. There is no install step: the project declares no
-runtime and no dev dependencies, so there is no `node_modules` and no lockfile. The suites use Node's
-built-in runner and assertions and need no third-party package; the guardrails test also uses Node's
-`child_process`, `fs`, `path` and `url`.
+`package.json` defines that script as `node --test`, Node's own runner and assertions, which runs every
+`tests/*.test.js` file on Node.js 20 LTS or newer, with `git` on `PATH` because the guardrails test lists
+the tracked files through `git ls-files --cached --others --exclude-standard`. There is no install step: the
+project declares no runtime and no dev dependencies, so there is no `node_modules` and no lockfile.
 
 ## The keypad
 
@@ -41,8 +39,9 @@ Five rows of five buttons, top to bottom and left to right:
 | 5 | `1` `2` `3` `0` `=` |
 
 - Digits and `.` build a number, and one number takes at most one decimal point.
-- An operator pressed directly after another replaces it, and `−` directly after `(` or `^` is a sign;
-  `(` or `√` after a value inserts `×` in front of itself, so `3` then `(` gives `3×(`.
+- An operator pressed directly after another replaces it, except after a sign (`−` directly after `(` or
+  `^` is one), where the press is ignored: `(` `−` `+` stays `(−`. A digit or `.` after `)` or `%` inserts
+  `×`, as `(` or `√` do after a digit, `.`, `)` or `%`: `3` `(` gives `3×(`; `(2)` `7` gives `(2)×7`.
 - `±` toggles the sign of the number being typed, or negates the displayed result.
 - `⌫` deletes the last character, `CE` clears only the number being typed, and `AC` clears everything
   except the history; after `=` or an error `⌫` does nothing and `CE` clears the entry like `AC`.
@@ -53,8 +52,7 @@ Five rows of five buttons, top to bottom and left to right:
 ## Operator semantics
 
 - `^` is exponentiation and groups from the right: `2^3^2` is `512`, not `64`.
-- Unary minus binds looser than `^` on its left and tighter than it on its right: `-2^2` is `-4`, while
-  `2^-3` is `0.125`.
+- Unary minus binds looser than `^` on its left, tighter on its right: `-2^2` is `-4`, `2^-3` is `0.125`.
 - `%` is postfix and divides the value to its left by 100: `50%` is `0.5` and `(1+1)%` is `0.02`.
 - `√` is a prefix operator: `√(9+7)` is `4`.
 - Parentheses nest, and `+` `-` `*` `/` are left-associative: `10-4-3` is `3` and `100/10/2` is `5`.
@@ -94,8 +92,7 @@ The display reads `Error` and the line above the keypad names the cause:
 | an expression the grammar cannot parse | `Invalid expression` |
 | a result that is not a finite number | `Number out of range` |
 
-The page stays interactive after an error, nothing is added to the history, and `AC`, `CE`, `=` or any
-digit returns it to a usable state.
+The page stays interactive after an error, history is untouched, and `AC`, `CE`, `=` or a digit restores it.
 
 ## The browser page
 
@@ -110,11 +107,14 @@ polite live region, and text contrast meets WCAG 2.1 AA.
 
 Criterion 14's manual pass, recorded here rather than simulated, is partial: one build, headless Chrome
 158.0.8127.88 — this machine's only one, a patch below the 158.0.8127.89 target — at 1280 × 800 and
-360 × 640. There the page neither scrolled (`scrollHeight` 800, `scrollWidth` 1280) nor clipped a key
-(all 25 key rects inside the viewport), a 28-digit value took the 24 px tier with its last character
-fully visible, and `Tab` reached all 25 keys in keypad order with a 3 px focus ring at each step. `Enter`
-on the focused `±` took `5` to `-5` and `Space` on the focused `√` inserted the square root; the page
-declares its own document as its icon, so no icon file was requested and the console stayed silent; every
-request was for one of its own files on the same origin. A dark `prefers-color-scheme` preference gave
-background `#111318` with no toggle. Criterion 14 stays outstanding for the 158.0.8127.89 Chrome build
-itself, Firefox 161.0, Edge 158.0.4370.33 and Safari 27.2; no build of any exists on this machine.
+360 × 640. Nothing scrolled there in either axis (`scrollHeight` 800 and `scrollWidth` 1280 at 1280 ×
+800; at 360 × 640 the document was exactly 360 × 640), no key was clipped (all 25 key rects stayed
+inside the viewport at both sizes), and a 28-digit value took the 24 px tier with its last character
+fully visible (computed font-size 24px, `scrollWidth` equal to `clientWidth`). `Tab` reached all 25 keys in
+keypad order with a 3 px focus ring at each step; `Enter` on the focused `±` took `5` to `-5`, and `Space`
+on the focused `√` inserted the square root. The page declares its own document as its icon, so no icon
+file was requested, the console stayed silent, and every request was for one of its own files on the same
+origin; with the network then set to Offline in DevTools, every key worked and no further request was
+attempted. A dark `prefers-color-scheme` gave background `#111318` with no toggle. Criterion 14 stays
+outstanding for the 158.0.8127.89 build itself, Firefox 161.0, Edge 158.0.4370.33 and Safari 27.2; no build
+of any exists on this machine.
