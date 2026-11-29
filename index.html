@@ -5,9 +5,13 @@
   <title>Calculator</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'">
-  <!-- The page ships no icon. This same-document reference fills the icon slot so the
-       browser never falls back to probing /favicon.ico: an empty href does not work,
-       and a data: icon is blocked by img-src 'self'. -->
+  <!-- The page ships no icon. This link fills the icon slot so the browser never falls
+       back to its implicit /favicon.ico probe, which would be a request beyond the
+       page's own files. The cost is real: Chrome requests this very document again for
+       the slot on every load, usually answered from the cache, so the document appears
+       twice in the request list while its body is transferred once. An empty href does
+       not fill the slot, and a data: icon is refused by img-src 'self' with a console
+       violation. -->
   <link rel="icon" href="#icon">
   <link rel="stylesheet" href="styles/app.css">
 </head>
