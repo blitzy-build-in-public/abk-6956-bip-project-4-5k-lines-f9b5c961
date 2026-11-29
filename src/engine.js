@@ -223,15 +223,36 @@ function trailingLiteral(expression) {
   return literal !== null && literal.end === expression.length ? literal : null;
 }
 
-/** The last run of literal characters anywhere in the buffer, its unary sign included, or null. */
+/** The last run of literal characters anywhere in the buffer, its exponent and sign included, or null. */
 function lastLiteral(expression) {
   let end = expression.length;
   while (end > 0 && !isLiteralCharacter(expression[end - 1])) end -= 1;
   if (end === 0) return null;
-  let start = end;
-  while (start > 0 && isLiteralCharacter(expression[start - 1])) start -= 1;
+  // A formatted exponent belongs to the literal it qualifies: after '=', the continuation
+  // buffer carries one (C1), so the whole operand is the literal the display shows (C7).
+  let start = exponentMantissaStart(expression, literalRunStart(expression, end));
   if (start > 0 && isUnaryMinus(expression, start - 1)) start -= 1;
   return { start, end, text: expression.slice(start, end) };
+}
+
+/** The start of the run of literal characters that ends at `end`. */
+function literalRunStart(expression, end) {
+  let start = end;
+  while (start > 0 && isLiteralCharacter(expression[start - 1])) start -= 1;
+  return start;
+}
+
+/**
+ * Where the literal beginning at `start` begins when that run is a formatted exponent's digits
+ * (`[+-]?` then `e`/`E` then a mantissa): the mantissa's start. Otherwise `start` itself, which
+ * keeps a typed subtraction or unary minus (`2-3`, `2^-3`, `-5`) returning only its digits.
+ */
+function exponentMantissaStart(expression, start) {
+  let marker = start - 1;
+  if (expression[marker] === '+' || expression[marker] === '-') marker -= 1;
+  if (marker <= 0 || (expression[marker] !== 'e' && expression[marker] !== 'E')) return start;
+  if (!isLiteralCharacter(expression[marker - 1])) return start;
+  return literalRunStart(expression, marker);
 }
 
 /** True for a digit or a decimal point, the characters a numeric literal is built from. */

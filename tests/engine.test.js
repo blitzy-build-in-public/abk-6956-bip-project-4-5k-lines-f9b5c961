@@ -163,6 +163,31 @@ test('a result continued with an operator seeds the buffer verbatim, exponents i
     ['error', 'SYNTAX_ERROR', 'Invalid expression']);
 });
 
+// C7 on the C1 continuation buffer: the seeded exponent is part of the literal, so the display
+// keeps the whole operand while the expression line carries it plus the operator. The rows are
+// the completed result's keys, the continuing key, and the display and expression line it must leave.
+const continuationDisplayCases = [
+  [['1', '0', '^', '1', '6', '='], '+', '1e+16', '1e+16+'],
+  [['1', '0', '^', '1', '6', '='], '%', '1e+16', '1e+16%'],
+  [['1', '/', '1', '0', '^', '1', '0', '='], '+', '1e-10', '1e−10+'],
+  [['1', '/', '1', '0', '^', '1', '0', '='], '%', '1e-10', '1e−10%'],
+  [['1', '/', '3', '='], '+', '0.333333333333', '0.333333333333+'],  // fixed notation is unmoved
+];
+
+test('the display keeps a formatted exponent whole when a result is continued (C7)', () => {
+  for (const [pressed, key, display, expressionLine] of continuationDisplayCases) {
+    const state = run([key], run(pressed));
+    assert.equal(state.display, display, `${pressed.join(' ')} ${key}`);
+    assert.equal(state.expressionLine, expressionLine, `${pressed.join(' ')} ${key}`);
+    assert.equal(state.status, 'input', `${pressed.join(' ')} ${key}`);
+  }
+  // The same seeded buffer still evaluates to SYNTAX_ERROR, which is what C1 records.
+  const rejected = run(['='], run(['+'], run(['1', '0', '^', '1', '6', '='])));
+  assert.equal(rejected.expression, '1e+16+');
+  assert.deepEqual([rejected.status, rejected.errorCode, rejected.display, rejected.expressionLine],
+    ['error', 'SYNTAX_ERROR', 'Error', 'Invalid expression']);
+});
+
 // C11: the source document's expected display for these keystrokes is a numeral no rule produces;
 // under the normative grammar the string evaluates to 259.5 (4 + 512 × 0.5 − 0.5). The keystrokes
 // stand and 259.5 is asserted, so no assertion here encodes the document's derived numeral.

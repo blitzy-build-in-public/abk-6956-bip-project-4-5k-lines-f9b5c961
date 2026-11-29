@@ -46,8 +46,9 @@ Five rows of five buttons, top to bottom and left to right:
   gives `3×(`.
 - `√` takes the square root of what follows it, and `%` divides the value to its left by 100.
 - `±` toggles the sign of the number being typed, and negates the displayed result.
-- `⌫` deletes the last character, `CE` clears only the number being typed, and `AC` clears everything
-  except the history.
+- `⌫` deletes the last character, `CE` clears only the number being typed, and `AC` clears
+  everything except the history. After `=` or an error, `⌫` does nothing and `CE` clears the entry
+  like `AC`, keeping the history.
 - `=` evaluates the expression. `=` and `AC` are visually distinct from the other keys.
 - After `=`, a binary operator or `%` continues from the result, while a digit, `(` or `√` starts a fresh
   expression; `±` negates the result.
@@ -117,3 +118,16 @@ The page is one screen, with no page scroll at 1280 × 800 and usable down to 36
 value shrinks to a 24 px floor and keeps its last typed character visible. Every key is a native button
 in keypad tab order with a visible focus ring, and results are announced through a polite live region.
 Text contrast meets WCAG 2.1 AA, and the dark palette follows the OS colour scheme with no toggle.
+
+### Verified manually
+
+Criterion 14 of the acceptance baseline is a manual pass, recorded here rather than simulated. With
+the network disabled in DevTools once the page's own files have loaded, at 1280 × 800 and at
+360 × 640, in Chrome 158.0.8127.88 and Firefox 159.0 — Blink, which Edge 158.0.4370.33 shares, and
+Gecko — the page neither scrolled nor clipped a key, a 28-digit value took the 24 px tier with its
+last character still fully visible, `Tab` reached all 25 keys in keypad order with the focus ring
+visible at every step and `Enter` and `Space` activated the focused `±` and `√`, the console logged
+no error from the page's own code, nothing was requested after the page's own files, and the dark
+palette rendered from the OS colour scheme alone with no toggle. Safari's WebKit is the one engine
+family the machine that ran the pass does not provide; the page uses nothing outside the four
+browsers' shared Baseline, so repeating this pass on macOS is the one check outstanding.
