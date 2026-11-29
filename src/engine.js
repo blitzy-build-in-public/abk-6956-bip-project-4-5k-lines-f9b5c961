@@ -21,6 +21,7 @@ const CLOSED_VALUE_END = /[)%]$/;
 const VALUE_END = /[0-9.)%]$/;
 /** Endings a ')' may follow and a '%' may extend: a closed or finished operand. */
 const OPERAND_END = /[0-9)%]$/;
+const SIGNED_ZERO_LITERAL = /^-(?:0+\.?0*|\.0+)$/;
 
 /**
  * The state a freshly loaded page starts from: exactly the seven session fields, with an
@@ -193,7 +194,6 @@ function submit(state) {
   return assembleState(expression, 'result', null, result.value, history.slice(0, MAX_HISTORY));
 }
 
-/** Assembles a state from the seven fields, deriving `display` and `expressionLine` from the others. */
 function assembleState(expression, status, errorCode, lastResult, history) {
   const failed = status === 'error';
   const settled = status === 'result' && lastResult !== null;
@@ -213,13 +213,12 @@ function withExpression(state, expression) {
   return assembleState(expression, 'input', null, state.lastResult, state.history);
 }
 
-/** The primary display while typing: the trailing numeric literal, else the last completed one, else '0'. */
 function typedDisplay(expression) {
   const literal = lastLiteral(expression);
-  return literal === null ? '0' : literal.text;
+  // Exact zero is never displayed with a sign, the same rule `formatNumber` applies to a result.
+  return literal === null ? '0' : SIGNED_ZERO_LITERAL.test(literal.text) ? literal.text.slice(1) : literal.text;
 }
 
-/** The numeric literal the buffer ends with, its unary sign included; null when it ends otherwise. */
 function trailingLiteral(expression) {
   const literal = lastLiteral(expression);
   return literal !== null && literal.end === expression.length ? literal : null;
@@ -231,7 +230,8 @@ function acceptsToken(expression, token) {
   return (literal === null || /[0-9]/.test(literal.text)) && (!expression.endsWith('√') || !'*/^'.includes(token));
 }
 
-/** The last numeric literal anywhere in the buffer, its formatted exponent and unary sign included (C1, C7), or null. */
+/** The last numeric literal anywhere in the buffer, a formatted exponent and a preceding unary sign included: a
+ * buffer continued from an exponentially formatted result is still one literal. Null when there is no literal. */
 function lastLiteral(expression) {
   const found = [...expression.matchAll(/(?:\d+\.?\d*|\.\d*)(?:[eE][+-]?\d+)?/g)].pop();
   if (found === undefined) return null;
@@ -239,7 +239,7 @@ function lastLiteral(expression) {
   const start = isUnaryMinus(expression, found.index - 1) ? found.index - 1 : found.index;
   return { start, end, text: expression.slice(start, end) };
 }
-/** True when the '-' at `index` is a unary sign rather than a subtraction. */
+
 function isUnaryMinus(expression, index) {
   if (expression[index] !== '-') return false;
   return index === 0 || UNARY_PREDECESSORS.includes(expression[index - 1]);
