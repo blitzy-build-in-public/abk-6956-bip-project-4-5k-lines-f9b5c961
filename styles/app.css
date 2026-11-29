@@ -1,0 +1,247 @@
+/*
+  The product's only stylesheet: hand-written, no framework, no web font, no asset file.
+
+  Every colour, spacing, radius and type value is a custom property declared once on
+  :root and replaced inside prefers-color-scheme for the dark palette, so no rule body
+  below carries a literal colour, size or spacing. Viewport units, percentages, the
+  media-query breakpoints, grid fractions and the focus ring's own width and offset are
+  the only dimension values written inline.
+
+  The page is one grid of four rows held to the viewport height; only history scrolls.
+*/
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f1f2f4;
+  --text: #1b1b1f;
+  --text-muted: #4a4d55;
+  --accent: #0b57d0;
+  --accent-contrast: #ffffff;
+  --danger: #b3261e;
+  --danger-contrast: #ffffff;
+  --focus: #0b57d0;
+
+  /*
+    Interactive states are mixed from the tokens above, so one definition follows
+    whichever palette is active. The 6% and 12% steps keep key text far above the AA
+    text ratio, and the 65% border step keeps a key outline above the 3:1 non-text
+    ratio against both the key face and the page behind it.
+  */
+  --key-hover: color-mix(in srgb, var(--surface) 94%, var(--text));
+  --key-active: color-mix(in srgb, var(--surface) 88%, var(--text));
+  --key-border: color-mix(in srgb, var(--text-muted) 65%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 94%, var(--text));
+  --accent-active: color-mix(in srgb, var(--accent) 88%, var(--text));
+  --danger-hover: color-mix(in srgb, var(--danger) 94%, var(--text));
+  --danger-active: color-mix(in srgb, var(--danger) 88%, var(--text));
+  --divider: color-mix(in srgb, var(--text-muted) 35%, var(--surface));
+
+  --space-1: 0.5rem;
+  --space-2: 0.75rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --radius: 0.5rem;
+  --border-width: 1px;
+
+  --font-stack: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-base: 1rem;
+  --font-small: 0.875rem;
+  --font-key: 1.125rem;
+  --line-base: 1.4;
+
+  --display-lg: clamp(1.5rem, 6vw, 2.5rem);
+  --display-md: clamp(1.5rem, 4.5vw, 1.75rem);
+  --display-sm: 1.5rem;
+  --display-line: 1.35;
+  --display-weight: 600;
+  /* Reserves the tallest tier so switching data-size never moves the keypad. */
+  --display-min: calc(var(--display-lg) * var(--display-line) + var(--space-2) * 2);
+
+  --page-pad: var(--space-3);
+  --page-pad-block: var(--space-4);
+  --page-gap: var(--space-2);
+  --page-max: 30rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --surface: #24272e;
+    --text: #e7e8ea;
+    --text-muted: #b3b7c0;
+    --accent: #a8c7fa;
+    --accent-contrast: #111318;
+    --danger: #f2b8b5;
+    --danger-contrast: #111318;
+    --focus: #a8c7fa;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: var(--bg);
+  block-size: 100%;
+  color: var(--text);
+  font-family: var(--font-stack);
+  font-size: var(--font-base);
+  line-height: var(--line-base);
+  margin: 0;
+}
+
+/* Four rows fill the viewport; history is the only region that scrolls, and the single
+   minmax(0, 1fr) column stops a long value from widening the page at 360px. The last
+   row's 0.34fr splits the free height with the keypad's 1fr: 0.34 / 1.34, about a
+   quarter, the keypad taking the rest, so four history rows at 1280 x 800 stay visible
+   while the keys keep their height; raising the share takes that height from them. */
+.page {
+  block-size: 100dvh;
+  display: grid;
+  gap: var(--page-gap);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 0.34fr);
+  margin-inline: auto;
+  max-inline-size: var(--page-max);
+  overflow: hidden;
+  padding: var(--page-pad-block) var(--page-pad);
+}
+
+/* The value becomes an anonymous flex item pinned to the end edge, so a value wider
+   than the box overflows past its start edge and is clipped there: the last character
+   typed stays visible without script. direction: rtl is not used - it would reorder
+   digit runs and a leading minus. */
+.display {
+  align-items: center;
+  display: flex;
+  font-size: var(--display-lg);
+  font-weight: var(--display-weight);
+  justify-content: flex-end;
+  line-height: var(--display-line);
+  min-block-size: var(--display-min);
+  overflow: hidden;
+  padding-block: var(--space-2);
+  white-space: nowrap;
+}
+
+/* lg is also the base size, so a missing data-size still renders at full size. */
+.display[data-size="lg"] { font-size: var(--display-lg); }
+.display[data-size="md"] { font-size: var(--display-md); }
+.display[data-size="sm"] { font-size: var(--display-sm); }
+
+/* The expression line truncates at its end - the display above keeps the trailing
+   characters - and reserves one line while empty so the keypad never moves. */
+.expression-line {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  line-height: var(--line-base);
+  margin: 0;
+  min-block-size: calc(var(--font-small) * var(--line-base));
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.keypad {
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.key {
+  background: var(--surface);
+  border: var(--border-width) solid var(--key-border);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-key);
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: var(--space-1);
+  touch-action: manipulation;
+}
+
+.key--equals {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.key--clear {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-contrast);
+}
+
+@media (hover: hover) {
+  .key:hover { background: var(--key-hover); }
+  .key--equals:hover { background: var(--accent-hover); }
+  .key--clear:hover { background: var(--danger-hover); }
+}
+
+.key:active { background: var(--key-active); }
+.key--equals:active { background: var(--accent-active); }
+.key--clear:active { background: var(--danger-active); }
+
+/* Forced colours replace the accent and danger fills with the system's own, so the two
+   distinct keys take a doubled border where that colour cannot show. */
+@media (forced-colors: active) {
+  .key--equals, .key--clear { border-width: calc(var(--border-width) * 2); }
+}
+
+/* The ring is offset onto the page background rather than drawn on the key face:
+   --focus equals --accent in both schemes, so a flush ring on = or AC would vanish
+   into it, while the offset keeps --bg on both sides above the 3:1 non-text ratio. */
+.key:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Inert text: no pointer cursor, underline or hover rule - an entry cannot be clicked,
+   edited or reused. It is the page's only scroll box. */
+.history {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  list-style: none;
+  margin: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  text-align: end;
+}
+
+.history li {
+  border-block-end: var(--border-width) solid var(--divider);
+  overflow: hidden;
+  padding-block: var(--space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history li:last-child { border-block-end: none; }
+
+/* An overflowing strip is a keyboard focus stop, so it carries the keys' own ring;
+   tabindex="-1" would strand the older entries the stop exists to reach. */
+.history:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  :root {
+    --font-key: 1rem;
+    --page-gap: var(--space-1);
+    --page-pad: var(--space-2);
+    --page-pad-block: var(--space-2);
+  }
+}
