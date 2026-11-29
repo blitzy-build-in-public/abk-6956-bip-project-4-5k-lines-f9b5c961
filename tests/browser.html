@@ -17,7 +17,7 @@
     // presses the frame's real buttons and real keys. It is not the shipped page and carries no
     // policy of its own, which is what lets its inline script run. The end-to-end scenario asserts
     // 259.5: under the normative grammar the fixed keystroke string evaluates to 4 + 512 × 0.5 − 0.5.
-    const scenarios = [], failures = [];
+    const scenarios = [], failures = [], startupFailures = [];
     const scenario = (name, fn) => { scenarios.push({ name, fn }); };
     try {
       // The frame opens on a same-origin about:blank document that reports readyState "complete"
@@ -25,7 +25,10 @@
       const frame = document.getElementById('app');
       const child = frame.contentDocument;
       const loaded = child !== null && child.URL !== 'about:blank' && child.readyState === 'complete';
-      if (!loaded) await new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+      if (!loaded) await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('the frame never finished loading')), 5000);
+        frame.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
       const doc = frame.contentDocument, win = frame.contentWindow;
       const KEY_ORDER = ['AC', 'CE', '⌫', '(', '/', ')', '√', '^', '%', '*', '7', '8', '9', '±', '-', '4', '5', '6', '.', '+', '1', '2', '3', '0', '='];
       const check = (label, actual, expected) => {
@@ -76,9 +79,8 @@
         check('display', displayLine(), 'Error'); check('expression line', line(), 'Cannot divide by zero');
       });
 
-      // Deliberately continues the state the scenario above left behind, so it does not reset.
       scenario('a digit recovers from an error', () => {
-        press(['7']); check('display', displayLine(), '7'); check('expression line', line(), '7');
+        reset(); press(['5', '/', '0', '=']); press(['7']); check('display', displayLine(), '7'); check('expression line', line(), '7');
       });
 
       scenario('an unclosed parenthesis reports its own message', () => {
@@ -103,8 +105,8 @@
         for (const role of ['calculator', 'display', 'expression', 'keypad', 'history']) check('hook ' + role, node('[data-role="' + role + '"]') !== null, true);
       });
 
-      // Tab order equals keypad order because every key is a native button, and that is how the
-      // two keys the shortcut map does not bind stay reachable from the keyboard.
+      // What this proves is focusability: every key is a native button, so each takes focus and the two
+      // unbound keys stay keyboard-reachable. Real Tab traversal and Enter/Space activation stay with the manual pass.
       scenario('focus traversal reaches every key in keypad order', () => {
         win.focus();
         for (const name of KEY_ORDER) {
@@ -124,10 +126,8 @@
       });
 
       scenario('the display tier follows the text length', () => {
-        reset(); press(Array(12).fill('9')); check('lg tier', display().dataset.size, 'lg');
-        press(Array(8).fill('9')); check('md tier', display().dataset.size, 'md');
-        press(Array(8).fill('9')); check('sm tier', display().dataset.size, 'sm');
-        check('typed literal', displayLine(), '9'.repeat(28));
+        const tierAt = (length, tier) => { reset(); press(Array(length).fill('9')); check(tier + ' tier at ' + length, display().dataset.size, tier); };
+        tierAt(12, 'lg'); tierAt(15, 'lg'); tierAt(16, 'md'); tierAt(24, 'md'); tierAt(25, 'sm'); check('typed literal', displayLine(), '9'.repeat(25));
       });
 
       // History cannot be cleared from the page, so the count is asserted as a delta.
@@ -139,6 +139,7 @@
       });
 
       scenario('history rows hold no interactive element', () => {
+        reset(); press(['3', '+', '4', '=']); check('a history row exists', historyRows().length > 0, true);
         check('no link or button', node('[data-role="history"] a, [data-role="history"] button'), null);
       });
 
@@ -164,12 +165,12 @@
         try { await fn(); } catch (error) { failures.push(name + ' — ' + (error?.message ?? error)); }
       }
     } catch (error) {
-      failures.push('harness startup — ' + (error?.message ?? error));
+      startupFailures.push('harness startup — ' + (error?.message ?? error));
     }
 
-    document.getElementById('result').textContent = (failures.length === 0 ? 'PASS ' : 'FAIL ')
-      + (scenarios.length - failures.length) + '/' + scenarios.length;
-    for (const failure of failures) {
+    document.getElementById('result').textContent = (startupFailures.length + failures.length === 0 ? 'PASS ' : 'FAIL ')
+      + Math.max(0, scenarios.length - failures.length) + '/' + scenarios.length;
+    for (const failure of startupFailures.concat(failures)) {
       const item = document.createElement('li');
       item.textContent = failure;
       document.getElementById('failures').append(item);

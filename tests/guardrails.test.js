@@ -1,10 +1,10 @@
-/** The two repository-wide constraints that drift silently between reviews: the tracked-line
+/* The two repository-wide constraints that drift silently between reviews: the tracked-line
  * ceiling (criterion 11, counted in newlines exactly as wc -l counts them) and the ban on dynamic code, HTML strings, network calls, storage and absolute URLs (criterion 12). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -20,9 +20,9 @@ const BANNED = [
   ['string timer', /set(?:Timeout|Interval)\s*\(\s*['"`]/],
   ['HTML string', /innerHTML|outerHTML/],
   ['document write', /document\.write/],
-  ['network call', /fetch\(|XMLHttpRequest/],
-  ['storage access', /localStorage|sessionStorage|indexedDB|document\.cookie/],
-  ['file system access', /showOpenFilePicker/],
+  ['network call', /fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/],
+  ['storage access', /localStorage|sessionStorage|indexedDB|document\.cookie|caches\./],
+  ['file system access', /showOpenFilePicker|showSaveFilePicker|showDirectoryPicker|FileReader/],
   ['absolute URL', /https?:\/\//],
   ['HTML sink', /insertAdjacentHTML|setHTMLUnsafe|createContextualFragment|DOMParser/],
   ['protocol-relative URL', /(?:src|href)\s*=\s*["']\/\//],
@@ -54,7 +54,6 @@ test('shipped files hold no forbidden construct', () => {
   for (const required of REQUIRED) assert.ok(targets.includes(required), `missing scan target ${required}`);
   for (const target of targets) {
     const text = readFileSync(join(root, target), 'utf8');
-    const name = relative(root, join(root, target));
-    for (const [label, pattern] of BANNED) assert.equal(pattern.test(text), false, `${label} in ${name}`);
+    for (const [label, pattern] of BANNED) assert.equal(pattern.test(text), false, `${label} in ${target}`);
   }
 });
