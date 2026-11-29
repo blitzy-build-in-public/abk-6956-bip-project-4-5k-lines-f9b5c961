@@ -2,7 +2,7 @@
 
 A static, offline-capable calculator page: one `index.html`, one hand-written stylesheet and a graph of
 native ES2022 modules. No framework, no build step, no dependency, no persistence, no request after the
-page's own files load, and a history held in memory for the current page load only.
+page's own files load, and a history of the last 20 calculations beneath the keypad, newest first, read-only.
 
 ## Run it
 
@@ -12,10 +12,8 @@ From the repository root:
 python3 -m http.server 8080
 ```
 
-Then open `http://localhost:8080/index.html`.
-
-The server is required because browsers refuse to load ES modules from `file://`, so the page has no
-`file://` code path and needs none.
+Then open `http://localhost:8080/index.html`. The server is required because browsers refuse to load
+ES modules from `file://`, so the page has no `file://` code path and needs none.
 
 ## Test it
 
@@ -24,8 +22,11 @@ npm test
 ```
 
 `package.json` defines that script as `node --test`, which runs every `tests/*.test.js` file on Node.js
-20 LTS or newer. There is no install step: the project declares no runtime and no dev dependencies, so
-there is no `node_modules` and no lockfile, and the suite uses only `node:test` and `node:assert/strict`.
+20 LTS or newer, with `git` on `PATH`, because the guardrails test lists the tracked files through
+`git ls-files --cached --others --exclude-standard`. There is no install step: the project declares no
+runtime and no dev dependencies, so there is no `node_modules` and no lockfile. The suites use Node's
+built-in runner and assertions and need no third-party package; the guardrails test also uses Node's
+`child_process`, `fs`, `path` and `url`.
 
 ## The keypad
 
@@ -40,36 +41,32 @@ Five rows of five buttons, top to bottom and left to right:
 | 5 | `1` `2` `3` `0` `=` |
 
 - Digits and `.` build a number, and one number takes at most one decimal point.
-- `+` `−` `×` `÷` `^` are the arithmetic operators; pressing one directly after another replaces it,
-  and `−` directly after `(` or `^` is read as a sign.
-- `(` and `)` group an expression. `(` inserts `×` in front of itself after a value, so `3` then `(`
-  gives `3×(`.
-- `√` takes the square root of what follows it, and `%` divides the value to its left by 100.
-- `±` toggles the sign of the number being typed, and negates the displayed result.
-- `⌫` deletes the last character, `CE` clears only the number being typed, and `AC` clears
-  everything except the history. After `=` or an error, `⌫` does nothing and `CE` clears the entry
-  like `AC`, keeping the history.
-- `=` evaluates the expression. `=` and `AC` are visually distinct from the other keys.
-- After `=`, a binary operator or `%` continues from the result, while a digit, `(` or `√` starts a fresh
-  expression; `±` negates the result.
+- An operator pressed directly after another replaces it, and `−` directly after `(` or `^` is a sign;
+  `(` or `√` after a value inserts `×` in front of itself, so `3` then `(` gives `3×(`.
+- `±` toggles the sign of the number being typed, or negates the displayed result.
+- `⌫` deletes the last character, `CE` clears only the number being typed, and `AC` clears everything
+  except the history; after `=` or an error `⌫` does nothing and `CE` clears the entry like `AC`.
+- `=` evaluates the expression, and `=` and `AC` are visually distinct from the other keys.
+- After `=`, a binary operator or `%` continues from the result, while a digit, `.`, `(` or `√` starts a
+  fresh expression; `±` negates the result.
 
 ## Operator semantics
 
 - `^` is exponentiation and groups from the right: `2^3^2` is `512`, not `64`.
 - Unary minus binds looser than `^` on its left and tighter than it on its right: `-2^2` is `-4`, while
   `2^-3` is `0.125`.
-- `%` is postfix and divides the value to its left by 100: `50%` is `0.5` and `(1+1)%` is `0.02`. It is
-  not retail percent.
+- `%` is postfix and divides the value to its left by 100: `50%` is `0.5` and `(1+1)%` is `0.02`.
 - `√` is a prefix operator: `√(9+7)` is `4`.
-- Parentheses nest, `+` and `-` are left-associative with each other, and so are `*` and `/`: `10-4-3`
-  is `3` and `100/10/2` is `5`.
-- There is no implicit multiplication, so `2(3+4)` is not a valid expression; the keypad inserts `×` for
-  you when you press `(` or `√` after a value.
-- A result shows 12 significant digits: fixed notation while `1e-9 <= |v| < 1e15`, exponential outside
-  it. Trailing zeros are dropped, so `2.50` shows `2.5` and `3.0` shows `3`, while `1.23456789e+16` and
-  `5e-10` show in exponential form.
+- Parentheses nest, and `+` `-` `*` `/` are left-associative: `10-4-3` is `3` and `100/10/2` is `5`.
+- There is no implicit multiplication, so `2(3+4)` is not a valid expression.
 
-A worked example: `√(9+7) + 2^3^2 × 50% − (4/8)` is `259.5`, because `4 + 512 × 0.5 − 0.5` is `259.5`.
+A worked example: `√(9+7) + 2^3^2 × 50% − (4÷8)` is `259.5`, because `4 + 512 × 0.5 − 0.5` is `259.5`.
+
+## Number formatting
+
+A result shows 12 significant digits in fixed notation while `1e-9 <= |v| < 1e15`, and a mantissa of up
+to 9 significant digits in exponential notation outside that band. Trailing zeros are dropped, so `2.50`
+shows `2.5` and `3.0` shows `3`, while `1.23456789e+16` and `5e-10` take exponential form.
 
 ## Keyboard map
 
@@ -100,34 +97,24 @@ The display reads `Error` and the line above the keypad names the cause:
 The page stays interactive after an error, nothing is added to the history, and `AC`, `CE`, `=` or any
 digit returns it to a usable state.
 
-## History
-
-The 20 most recent completed calculations, newest first, listed beneath the keypad. It is held in memory
-for the current page load only and is read-only: an entry cannot be edited or reused with a click.
-
 ## The browser page
 
-`http://localhost:8080/tests/browser.html`, served by the same command, is the completion gate. It loads
+`http://localhost:8080/tests/browser.html`, served by the same command, is the completion gate: it loads
 the real page in a same-origin iframe, drives it with real `click` and `keydown` events, and prints
-`PASS n/n` or `FAIL n/m`, naming each failing scenario together with its expected and actual display
-text.
+`PASS n/n` or `FAIL n/m`, naming each failing scenario with its expected and actual display text.
 
-## Layout and accessibility
+## Layout, accessibility and the manual pass
 
-The page is one screen, with no page scroll at 1280 × 800 and usable down to 360 px wide, where a long
-value shrinks to a 24 px floor and keeps its last typed character visible. Every key is a native button
-in keypad tab order with a visible focus ring, and results are announced through a polite live region.
-Text contrast meets WCAG 2.1 AA, and the dark palette follows the OS colour scheme with no toggle.
+Keys are native buttons in keypad tab order with a visible focus ring, results are announced through a
+polite live region, and text contrast meets WCAG 2.1 AA.
 
-### Verified manually
-
-Criterion 14 of the acceptance baseline is a manual pass, recorded here rather than simulated. With
-the network disabled in DevTools once the page's own files have loaded, at 1280 × 800 and at
-360 × 640, in Chrome 158.0.8127.88 and Firefox 159.0 — Blink, which Edge 158.0.4370.33 shares, and
-Gecko — the page neither scrolled nor clipped a key, a 28-digit value took the 24 px tier with its
-last character still fully visible, `Tab` reached all 25 keys in keypad order with the focus ring
-visible at every step and `Enter` and `Space` activated the focused `±` and `√`, the console logged
-no error from the page's own code, nothing was requested after the page's own files, and the dark
-palette rendered from the OS colour scheme alone with no toggle. Safari's WebKit is the one engine
-family the machine that ran the pass does not provide; the page uses nothing outside the four
-browsers' shared Baseline, so repeating this pass on macOS is the one check outstanding.
+Criterion 14's manual pass, recorded here rather than simulated, is partial: one build, headless Chrome
+158.0.8127.88 — this machine's only one, a patch below the 158.0.8127.89 target — at 1280 × 800 and
+360 × 640. There the page neither scrolled (`scrollHeight` 800, `scrollWidth` 1280) nor clipped a key
+(all 25 key rects inside the viewport), a 28-digit value took the 24 px tier with its last character
+fully visible, and `Tab` reached all 25 keys in keypad order with a 3 px focus ring at each step. `Enter`
+on the focused `±` took `5` to `-5` and `Space` on the focused `√` inserted the square root; no console
+error came from the page's own code — only a `/favicon.ico` 404 it does not ship — and every request the
+page made was for one of its own files on the same origin. A dark `prefers-color-scheme` preference gave
+background `#111318` with no toggle. Criterion 14 stays outstanding for the 158.0.8127.89 Chrome build
+itself, Firefox 161.0, Edge 158.0.4370.33 and Safari 27.2; no build of any exists on this machine.
