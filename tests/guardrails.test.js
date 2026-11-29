@@ -1,5 +1,5 @@
 /** The two repository-wide constraints that drift silently between reviews: the tracked-line
- * ceiling (criterion 11) and the ban on dynamic code, HTML strings, network calls, storage and absolute URLs (criterion 12). */
+ * ceiling (criterion 11, counted in newlines exactly as wc -l counts them) and the ban on dynamic code, HTML strings, network calls, storage and absolute URLs (criterion 12). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,6 +24,8 @@ const BANNED = [
   ['storage access', /localStorage|sessionStorage|indexedDB|document\.cookie/],
   ['file system access', /showOpenFilePicker/],
   ['absolute URL', /https?:\/\//],
+  ['HTML sink', /insertAdjacentHTML|setHTMLUnsafe|createContextualFragment|DOMParser/],
+  ['protocol-relative URL', /(?:src|href)\s*=\s*["']\/\//],
 ];
 
 /** Lists one shipped path, walking a directory recursively; entries stay root-relative. */
@@ -41,9 +43,8 @@ test('tracked files stay within the 5000-line ceiling', () => {
   assert.ok(files.length > 0, 'git listed no file, so the count would be vacuous');
   const total = files.reduce((sum, file) => {
     const text = readFileSync(join(root, file), 'utf8');
-    return sum + text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+    return sum + (text.match(/\n/g) ?? []).length;
   }, 0);
-  console.log(`tracked lines: ${total}`);
   assert.ok(total <= 5000, `tracked lines ${total} exceed the 5000-line ceiling`);
 });
 
