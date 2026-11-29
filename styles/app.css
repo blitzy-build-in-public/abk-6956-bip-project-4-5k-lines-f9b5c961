@@ -1,15 +1,12 @@
 /*
-  The product's only stylesheet: hand-written, no framework, no web font, no imported
-  or generated asset.
+  The product's only stylesheet: hand-written, no framework, no web font, no asset file.
 
   Every colour, spacing, radius and type value is a custom property declared once on
   :root and replaced inside prefers-color-scheme for the dark palette, so no rule body
-  below carries a colour or a design size. Viewport units, grid fractions, border
-  widths and line heights stay inline: they express layout mechanics, not design values.
+  below carries a literal colour, size or spacing. Viewport units, grid fractions and the
+  focus ring's own width and offset are the only lengths written inline.
 
-  The page is one grid of four rows - display, expression line, keypad, history strip -
-  held to the viewport height, so the document never scrolls and the history list is
-  the only scroll box.
+  The page is one grid of four rows held to the viewport height; only history scrolls.
 */
 
 :root {
@@ -44,20 +41,24 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --radius: 0.5rem;
+  --border-width: 1px;
 
   --font-stack: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-base: 1rem;
   --font-small: 0.875rem;
   --font-key: 1.125rem;
+  --line-base: 1.4;
 
   --display-lg: clamp(1.5rem, 6vw, 2.5rem);
   --display-md: clamp(1.5rem, 4.5vw, 1.75rem);
   --display-sm: 1.5rem;
   --display-line: 1.35;
+  --display-weight: 600;
   /* Reserves the tallest tier so switching data-size never moves the keypad. */
   --display-min: calc(var(--display-lg) * var(--display-line) + var(--space-2) * 2);
 
   --page-pad: var(--space-3);
+  --page-pad-block: var(--space-4);
   --page-gap: var(--space-2);
   --page-max: 30rem;
 }
@@ -89,7 +90,7 @@ body {
   color: var(--text);
   font-family: var(--font-stack);
   font-size: var(--font-base);
-  line-height: 1.4;
+  line-height: var(--line-base);
   margin: 0;
 }
 
@@ -104,7 +105,7 @@ body {
   margin-inline: auto;
   max-inline-size: var(--page-max);
   overflow: hidden;
-  padding: var(--page-pad);
+  padding: var(--page-pad-block) var(--page-pad);
 }
 
 /* The value becomes an anonymous flex item pinned to the end edge, so a value wider
@@ -115,7 +116,7 @@ body {
   align-items: center;
   display: flex;
   font-size: var(--display-lg);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   justify-content: flex-end;
   line-height: var(--display-line);
   min-block-size: var(--display-min);
@@ -134,9 +135,9 @@ body {
 .expression-line {
   color: var(--text-muted);
   font-size: var(--font-small);
-  line-height: 1.4;
+  line-height: var(--line-base);
   margin: 0;
-  min-block-size: calc(var(--font-small) * 1.4);
+  min-block-size: calc(var(--font-small) * var(--line-base));
   overflow: hidden;
   text-align: end;
   text-overflow: ellipsis;
@@ -154,7 +155,7 @@ body {
 
 .key {
   background: var(--surface);
-  border: 1px solid var(--key-border);
+  border: var(--border-width) solid var(--key-border);
   border-radius: var(--radius);
   color: var(--text);
   cursor: pointer;
@@ -210,7 +211,7 @@ body {
 }
 
 .history li {
-  border-block-end: 1px solid var(--divider);
+  border-block-end: var(--border-width) solid var(--divider);
   overflow: hidden;
   padding-block: var(--space-1);
   text-overflow: ellipsis;
@@ -224,5 +225,6 @@ body {
     --font-key: 1rem;
     --page-gap: var(--space-1);
     --page-pad: var(--space-2);
+    --page-pad-block: var(--space-2);
   }
 }
