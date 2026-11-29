@@ -22,10 +22,10 @@ test('one numeral becomes exactly one number token', () => {
   }
 });
 
-const TERMINALS = ['+', '-', '*', '/', '^', '%', '√', '(', ')'];
+const terminals = ['+', '-', '*', '/', '^', '%', '√', '(', ')'];
 
 test('each of the nine operator terminals becomes one operator token', () => {
-  for (const terminal of TERMINALS) {
+  for (const terminal of terminals) {
     assert.deepEqual(tokenize(terminal), { ok: true, tokens: [operator(terminal)] }, terminal);
   }
 });
@@ -33,6 +33,7 @@ test('each of the nine operator terminals becomes one operator token', () => {
 const sequenceCases = [
   ['1+2', [number(1), operator('+'), number(2)]],
   ['√9%', [operator('√'), number(9), operator('%')]],
+  ['++', [operator('+'), operator('+')]],
 ];
 
 test('a source tokenizes in order into a flat token array', () => {
@@ -45,6 +46,7 @@ test('a source tokenizes in order into a flat token array', () => {
 const balanceCases = [
   ['(', [operator('(')]],
   ['(2+3', [operator('('), number(2), operator('+'), number(3)]],
+  ['(()', [operator('('), operator('('), operator(')')]],
 ];
 
 test('unclosed parentheses tokenize; the parser owns balance', () => {
@@ -69,7 +71,7 @@ test('malformed source is reported as SYNTAX_ERROR, never thrown', () => {
   }
 });
 
-const awkwardCases = ['', '√', '(()', '++', '1.2.3', '2a3'];
+const awkwardCases = ['', '√', '(()', '++', '1.2.3', '2a3', undefined, null, 42];
 
 test('every input, awkward ones included, yields a result object', () => {
   for (const source of awkwardCases) {

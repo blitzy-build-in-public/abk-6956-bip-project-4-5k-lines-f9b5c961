@@ -22,15 +22,15 @@ test('keyFromKeyboardEvent maps every shortcut in the specification to its Key',
 
 // '±' and '√' stay unbound (C12): parity comes from the native button tab order plus Enter/Space.
 const UNMAPPED = [' ', '±', '√', 'a', 'F5', 'Shift', 'Tab', 'ArrowLeft'];
-
-test('keyFromKeyboardEvent returns null for every key the shortcut list does not bind', () => {
+test('keyFromKeyboardEvent returns null for every unbound key and every degenerate event', () => {
   for (const key of UNMAPPED) assert.equal(keyFromKeyboardEvent({ key }), null, key);
+  for (const event of [null, undefined, {}, { key: 7 }]) assert.equal(keyFromKeyboardEvent(event), null, JSON.stringify(event));
 });
 
 // Modified keys never reach the calculator, and suppressing the default belongs to the caller (C10).
 test('keyFromKeyboardEvent ignores Ctrl, Meta and Alt and never calls preventDefault', () => {
   for (const flag of ['ctrlKey', 'metaKey', 'altKey']) {
-    assert.equal(keyFromKeyboardEvent({ key: '7', [flag]: true }), null, flag);
+    for (const value of [true, 1, 'true', {}]) assert.equal(keyFromKeyboardEvent({ key: '7', [flag]: value }), null, flag);
   }
   let prevented = false;
   assert.equal(keyFromKeyboardEvent({ key: '7', preventDefault() { prevented = true; } }), '7');

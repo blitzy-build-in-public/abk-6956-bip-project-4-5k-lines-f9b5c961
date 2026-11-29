@@ -16,10 +16,9 @@ const root = document.querySelector('[data-role="calculator"]');
 let state = createInitialState();
 
 /**
- * Applies one accepted key: the only place the session state changes, so a press issues
- * exactly one reduce call and exactly one render call.
- * @param {string} key A member of the Key union, taken verbatim from the page's hooks.
- * @returns {void} Nothing.
+ * Applies one accepted key - the only place the session state changes, so a press issues
+ * exactly one reduce call and exactly one render call. The key is a member of the Key union
+ * from a keypad `data-key` hook or from the keyboard normalizer.
  */
 function dispatch(key) {
   state = reduce(state, key);
@@ -27,11 +26,9 @@ function dispatch(key) {
 }
 
 /**
- * The delegated click listener. A press resolves to the key named by its own `[data-key]`
- * attribute and a press landing outside a key is ignored. It neither suppresses the default
- * action nor stops propagation, so a click stays an ordinary click.
- * @param {MouseEvent} event The click event bubbled to the keypad container.
- * @returns {void} Nothing.
+ * Handles a delegated click on the keypad: a press resolves to the key named by its own
+ * `[data-key]` attribute and a press landing outside a key is ignored. It neither suppresses
+ * the default action nor stops propagation, so a click stays an ordinary click.
  */
 function handleClick(event) {
   const keyed = event.target instanceof Element ? event.target.closest('[data-key]') : null;
@@ -40,13 +37,11 @@ function handleClick(event) {
 }
 
 /**
- * The single keyboard listener. The normalizer owns the mapping and this handler acts only
- * on a mapped key, suppressing that key's default action before dispatching it. Everything
- * the normalizer declines - unmapped keys, Ctrl/Meta/Alt combinations, and Enter or Space on
- * a focused button - ends here untouched, so browser shortcuts keep working and a focused
- * key still activates once rather than twice.
- * @param {KeyboardEvent} event The keydown event.
- * @returns {void} Nothing.
+ * Handles the single keydown listener. The normalizer owns the mapping and this handler acts
+ * only on a mapped key, suppressing that key's default action before dispatching it.
+ * Everything the normalizer declines - unmapped keys, Ctrl/Meta/Alt combinations, and Enter
+ * or Space on a focused button - ends here untouched, so browser shortcuts keep working and
+ * a focused key still activates once rather than twice.
  */
 function handleKeyDown(event) {
   const key = keyFromKeyboardEvent(event);

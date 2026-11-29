@@ -1,3 +1,6 @@
+/** The grammar's precedence parser and evaluator: one function per production, each value computed
+ *  as the recursion returns. Imports `./tokenize.js` only; no DOM, no timer, no module state. */
+
 import { tokenize } from './tokenize.js';
 
 /**
@@ -112,7 +115,6 @@ export function evaluate(expression) {
   return { ok: true, value };
 }
 
-/** True when `token` is the operator whose character is one of `values`. */
 function isOperator(token, values) {
   return token !== undefined && token.type === 'operator' && values.includes(token.value);
 }

@@ -4,7 +4,7 @@ import { evaluate } from '../src/calculator/evaluate.js';
 import { formatNumber } from '../src/calculator/format.js';
 
 // Each row is [expression, expected double, expected display string]: the raw unrounded double and
-// the text formatNumber makes of it, so a row pins both halves. Verified by execution on Node v22.23.5.
+// the text formatNumber makes of it, so a row pins both halves.
 const valueCases = [
   ['2+3', 5, '5'],
   ['7-10', -3, '-3'],
@@ -79,10 +79,11 @@ test('evaluate returns the exact double each expression denotes, and formatNumbe
   }
 });
 
-// One row per failure code: 2(3+4) and 7%2 are the grammar's ban on implicit multiplication; 5e-10
-// is decision C1, the number production carrying no exponent; ( is UNBALANCED because a group left
-// open at end of input outranks SYNTAX_ERROR; 0/0 is DIVISION_BY_ZERO because the divisor is checked
-// before the division runs; 9^9^9 is Infinity and (-8)^0.5 is NaN, both OVERFLOW rather than thrown.
+// Rows by failure code, thirteen over the four: 2(3+4) is the grammar's implicit-multiplication
+// ban, rejected in the tokenizer; 7%2 leaves a second operand after a postfix %, which the parser
+// rejects as a leftover token; 5e-10 is decision C1, the number production carrying no exponent;
+// ( is UNBALANCED because an open group at end of input outranks SYNTAX_ERROR; 0/0 is
+// DIVISION_BY_ZERO because the divisor is checked first; 9^9^9 and (-8)^0.5 are OVERFLOW.
 const errorCases = [
   ['2(3+4)', 'SYNTAX_ERROR'],
   ['1.2.3', 'SYNTAX_ERROR'],

@@ -21,7 +21,7 @@ const DIRECT_KEYS = new Set([
 export function keyFromKeyboardEvent(event) {
   if (!event || typeof event.key !== 'string') return null;
   // Browser shortcuts keep working: a modified key never reaches the calculator.
-  if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return null;
+  if (Boolean(event.ctrlKey) || Boolean(event.metaKey) || Boolean(event.altKey)) return null;
   const key = event.key;
   // A focused keypad button is activated by the browser itself, so mapping Enter or Space
   // for it here would fire the same key twice.
@@ -32,7 +32,7 @@ export function keyFromKeyboardEvent(event) {
   if (key === 'Backspace') return '\u232b';
   if (key === 'Escape') return 'AC';
   if (key === 'Delete') return 'CE';
-  // '\u00b1' and '\u221a' are deliberately unbound: this map is the complete shortcut
-  // list, and both keep their parity through the native button tab order plus Enter/Space.
+  // The sign-toggle and square-root keys are deliberately unbound: this map is the complete
+  // shortcut list, and both keep their parity through the native button tab order plus Enter/Space.
   return null;
 }

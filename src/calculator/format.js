@@ -41,8 +41,9 @@ function formatExponential(text) {
 /**
  * @param {number} value A finite double; a non-finite one is reported as OVERFLOW by `evaluate`
  *   and cannot reach this function from the page, so it degrades to its own string form here.
- * @returns {string} 12 significant digits, fixed notation inside `1e-9 <= |v| < 1e15` and
- *   exponential outside it, with `0` and `-0` both shown as `0`. Never throws.
+ * @returns {string} 12 significant digits in fixed notation inside `1e-9 <= |v| < 1e15`, with
+ *   trailing zeros and a trailing point removed, and up to 9 significant digits in exponential
+ *   form outside it; `0` and `-0` both display `0`. Never throws.
  */
 export function formatNumber(value) {
   if (value === 0) return '0';

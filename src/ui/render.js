@@ -21,8 +21,12 @@ export function render(root, state) {
   const display = root.querySelector('[data-role="display"]');
   if (display) {
     // Only the persistent live region's text node and its size tier are written; a region
-    // inserted already populated is often not announced, a text change inside one is.
-    display.textContent = state.display;
+    // inserted already populated is often not announced, a changed text node inside one is,
+    // and rewriting an identical value would announce that value again, so the text is
+    // written only when it changes while the size tier is set on every call.
+    if (typeof state.display === 'string' && display.textContent !== state.display) {
+      display.textContent = state.display;
+    }
     if (display.dataset) display.dataset.size = sizeTier(state.display);
   }
 
@@ -32,17 +36,15 @@ export function render(root, state) {
   const history = root.querySelector('[data-role="history"]');
   if (!history) return;
   const doc = history.ownerDocument || globalThis.document;
-  if (doc && typeof history.replaceChildren === 'function') {
+  if (doc && typeof doc.createElement === 'function' && typeof history.replaceChildren === 'function') {
     history.replaceChildren(...historyRows(state.history, doc));
   }
 }
 
 /**
- * The type tier for a displayed value: 'lg' up to 15 characters, 'md' for 16 to 24, and
- * 'sm' from 25 - the CSS file's third tier sits at the 24px floor, so those tiers are the
- * whole of the rule and nothing here measures or truncates the text.
- * @param {*} text The displayed value.
- * @returns {string} One of 'lg', 'md' or 'sm'.
+ * Derives the type tier for a displayed value: 'lg' up to 15 characters, 'md' for 16 to 24,
+ * and 'sm' from 25 - the CSS file's third tier sits at the 24px floor, so those tiers are
+ * the whole of the rule and nothing here measures or truncates the text.
  */
 function sizeTier(text) {
   const length = typeof text === 'string' ? text.length : 0;
@@ -52,14 +54,13 @@ function sizeTier(text) {
 
 /**
  * Builds one inert list row per history entry, in the array's order, so the newest entry
- * stays first; replacing the whole set in one call keeps a repeated render identical.
- * @param {*} entries The state's history entries, newest first.
- * @param {*} doc Document that creates the rows.
- * @returns {Array<*>} Fresh rows whose text reads `expression = result`.
+ * stays first; replacing the whole set in one call keeps a repeated render identical, and an
+ * entry that does not carry both display strings is skipped instead of rendered.
  */
 function historyRows(entries, doc) {
   const rows = [];
   for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry || typeof entry.expression !== 'string' || typeof entry.result !== 'string') continue;
     const row = doc.createElement('li');
     row.textContent = entry.expression + ' = ' + entry.result;
     rows.push(row);

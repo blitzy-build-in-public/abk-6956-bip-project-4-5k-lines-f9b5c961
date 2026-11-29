@@ -26,7 +26,7 @@ const OPERAND_END = /[0-9)%]$/;
  * The state a freshly loaded page starts from: exactly the seven session fields, with an
  * empty expression, a display of '0' and a new empty history. Never throws.
  * @returns {object} `expression`, `display`, `expressionLine`, `status`, `errorCode`,
- *   `lastResult` and `history` — the seven fields the session state is made of.
+ *   `lastResult` and `history` - the seven fields the session state is made of.
  */
 export function createInitialState() {
   return {
