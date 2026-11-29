@@ -46,16 +46,17 @@ test('the buffer stays ASCII while the expression line carries the display glyph
 const bufferCases = [
   [['1', '.', '2', '.', '3'], '1.23'],       // a literal takes one point; a second is ignored
   [['2', '+', '*'], '2*'],                   // an operator replaces the pending one
-  [['+'], ''], [['*'], ''],                  // no binary operator on an empty buffer
+  [['+'], ''], [['*'], ''], [['.', '+'], '.'],  // no binary operator on an empty buffer or after a lone '.'
   [['-', '5'], '-5'],                        // '-' begins a negative literal
   [['(', '-', '5', ')'], '(-5)'],            // ... and stays unary directly after '('
   [['2', '^', '-', '3'], '2^-3'],            // ... and directly after '^'
   [['3', '('], '3*('],                       // implicit multiplication is inserted, never parsed
-  [['3', '√'], '3*√'],
+  [['3', '√'], '3*√'], [['√', '*'], '√'], [['.', '('], '.'],  // '*' '/' '^' take no bare '√'; a lone '.' takes nothing
   [[')'], ''],                               // there is no unmatched '(' to close
   [['(', '2', ')'], '(2)'],
   [['(', '2', '+', ')'], '(2+'],             // the operand is incomplete
   [['%'], ''], [['5', '%'], '5%'], [['5', '+', '%'], '5+'],
+  [['5', '0', '%', '-', '*'], '50%*'], [['5', '0', '%', '-', '3', '±'], '50%--3'],  // '-' after '%' is binary, not a sign
   [['1', '2', '⌫'], '1'],                    // backspace drops the last character
   [['1', '2', '+', '3', '4', 'CE'], '12+'],  // CE drops the trailing literal
   [['1', '2', '+', 'CE'], '12+'],            // ... and does nothing without one
@@ -108,6 +109,7 @@ test('history keeps the newest 20 calculations, newest first (criterion 7)', () 
 const errorCases = [
   [['5', '/', '0', '='], 'DIVISION_BY_ZERO', 'Cannot divide by zero'],
   [['(', '2', '+', '3', '='], 'UNBALANCED_PARENTHESES', 'Unclosed parenthesis'],
+  [['(', '(', '8', ')', '='], 'UNBALANCED_PARENTHESES', 'Unclosed parenthesis'],
   [['9', '^', '9', '^', '9', '='], 'OVERFLOW', 'Number out of range'],
   [['2', '+', '='], 'SYNTAX_ERROR', 'Invalid expression'],
 ];
@@ -127,6 +129,7 @@ test('every error records its code and message, adds no history and recovers on 
     assert.deepEqual([typed.status, typed.expression, typed.display, typed.errorCode], ['input', '7', '7', null]);
   }
   assert.equal(run(['(', '2', '+', '3', ')', '=']).display, '5');
+  assert.equal(run(['(', '(', '8', ')', ')', '=']).display, '8');
 });
 
 test('in a result, operands start fresh, no-ops change nothing and operators continue (C13)', () => {
@@ -157,7 +160,7 @@ test('a result continued with an operator seeds the buffer verbatim, exponents i
   assert.equal(tiny.display, formatNumber(1e-10));
   assert.equal(tiny.display, '1e-10');
   const continued = run(['+'], tiny);
-  assert.equal(continued.expression, '1e-10+'); // the documented exception to the ASCII-only buffer
+  assert.deepEqual([continued.expression, continued.display], ['1e-10+', '1e-10']); // C1's seed, kept by C7
   const rejected = run(['1', '='], continued);
   assert.deepEqual([rejected.status, rejected.errorCode, rejected.expressionLine],
     ['error', 'SYNTAX_ERROR', 'Invalid expression']);

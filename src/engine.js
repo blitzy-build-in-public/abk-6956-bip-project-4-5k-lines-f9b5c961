@@ -11,8 +11,8 @@ const MAX_EXPRESSION_LENGTH = 120;
 const MAX_HISTORY = 20;
 const OPERATOR_CHARACTERS = '+-*/^';
 const DIGITS = '0123456789';
-/** Predecessors that make a following '-' a unary sign rather than a subtraction. */
-const UNARY_PREDECESSORS = '(^+*/%-√';
+/** Predecessors after which a '-' is a unary sign; '%' ends a term, so a '-' after it is binary. */
+const UNARY_PREDECESSORS = '(^+*/-√';
 /** The display glyph for each ASCII operator. This module is the only owner of the map. */
 const GLYPHS = { '*': '×', '/': '÷', '-': '−' };
 /** Endings after which a digit or point would read as implicit multiplication. */
@@ -106,16 +106,18 @@ function inputOperator(state, operator) {
     if (isUnaryMinus(expression, expression.length - 1)) return state;
     // '-' stays a sign directly after '^', which is what makes 2^-3 a valid prefix.
     if (operator === '-' && last === '^') return withExpression(state, `${expression}-`);
-    return withExpression(state, expression.slice(0, -1) + operator);
+    const head = expression.slice(0, -1);
+    return acceptsToken(head, operator) ? withExpression(state, head + operator) : state;
   }
-  return withExpression(state, expression + operator);
+  return acceptsToken(expression, operator) ? withExpression(state, expression + operator) : state;
 }
 
-/** '(' or '√': fresh after a result, and a '*' in front of it after a completed value. */
+/** '(' or '√': fresh after a result, '*' in front of it after a value, refused where nothing may follow. */
 function inputOperandStart(state, symbol) {
   if (state.status === 'error') return state;
   if (state.status === 'result') return withExpression(state, symbol);
   const expression = state.expression;
+  if (!acceptsToken(expression, symbol)) return state;
   const grown = VALUE_END.test(expression) ? `${expression}*${symbol}` : expression + symbol;
   return withExpression(state, grown);
 }
@@ -223,41 +225,19 @@ function trailingLiteral(expression) {
   return literal !== null && literal.end === expression.length ? literal : null;
 }
 
-/** The last run of literal characters anywhere in the buffer, its exponent and sign included, or null. */
+/** True when `token` may follow the buffer: a bare '√' takes a sign or operand, a digitless literal none. */
+function acceptsToken(expression, token) {
+  const literal = trailingLiteral(expression);
+  return (literal === null || /[0-9]/.test(literal.text)) && (!expression.endsWith('√') || !'*/^'.includes(token));
+}
+
+/** The last numeric literal anywhere in the buffer, its formatted exponent and unary sign included (C1, C7), or null. */
 function lastLiteral(expression) {
-  let end = expression.length;
-  while (end > 0 && !isLiteralCharacter(expression[end - 1])) end -= 1;
-  if (end === 0) return null;
-  // A formatted exponent belongs to the literal it qualifies: after '=', the continuation
-  // buffer carries one (C1), so the whole operand is the literal the display shows (C7).
-  let start = exponentMantissaStart(expression, literalRunStart(expression, end));
-  if (start > 0 && isUnaryMinus(expression, start - 1)) start -= 1;
+  const found = [...expression.matchAll(/(?:\d+\.?\d*|\.\d*)(?:[eE][+-]?\d+)?/g)].pop();
+  if (found === undefined) return null;
+  const end = found.index + found[0].length;
+  const start = isUnaryMinus(expression, found.index - 1) ? found.index - 1 : found.index;
   return { start, end, text: expression.slice(start, end) };
-}
-
-/** The start of the run of literal characters that ends at `end`. */
-function literalRunStart(expression, end) {
-  let start = end;
-  while (start > 0 && isLiteralCharacter(expression[start - 1])) start -= 1;
-  return start;
-}
-
-/**
- * Where the literal beginning at `start` begins when that run is a formatted exponent's digits
- * (`[+-]?` then `e`/`E` then a mantissa): the mantissa's start. Otherwise `start` itself, which
- * keeps a typed subtraction or unary minus (`2-3`, `2^-3`, `-5`) returning only its digits.
- */
-function exponentMantissaStart(expression, start) {
-  let marker = start - 1;
-  if (expression[marker] === '+' || expression[marker] === '-') marker -= 1;
-  if (marker <= 0 || (expression[marker] !== 'e' && expression[marker] !== 'E')) return start;
-  if (!isLiteralCharacter(expression[marker - 1])) return start;
-  return literalRunStart(expression, marker);
-}
-
-/** True for a digit or a decimal point, the characters a numeric literal is built from. */
-function isLiteralCharacter(character) {
-  return (character >= '0' && character <= '9') || character === '.';
 }
 /** True when the '-' at `index` is a unary sign rather than a subtraction. */
 function isUnaryMinus(expression, index) {
