@@ -113,8 +113,8 @@ Criterion 14's manual pass, recorded here rather than simulated, is partial: one
 360 × 640. There the page neither scrolled (`scrollHeight` 800, `scrollWidth` 1280) nor clipped a key
 (all 25 key rects inside the viewport), a 28-digit value took the 24 px tier with its last character
 fully visible, and `Tab` reached all 25 keys in keypad order with a 3 px focus ring at each step. `Enter`
-on the focused `±` took `5` to `-5` and `Space` on the focused `√` inserted the square root; no console
-error came from the page's own code — only a `/favicon.ico` 404 it does not ship — and every request the
-page made was for one of its own files on the same origin. A dark `prefers-color-scheme` preference gave
+on the focused `±` took `5` to `-5` and `Space` on the focused `√` inserted the square root; the page
+declares its own document as its icon, so no icon file was requested and the console stayed silent; every
+request was for one of its own files on the same origin. A dark `prefers-color-scheme` preference gave
 background `#111318` with no toggle. Criterion 14 stays outstanding for the 158.0.8127.89 Chrome build
 itself, Firefox 161.0, Edge 158.0.4370.33 and Safari 27.2; no build of any exists on this machine.

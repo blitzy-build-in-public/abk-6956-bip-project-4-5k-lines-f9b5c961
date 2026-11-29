@@ -5,6 +5,10 @@
   <title>Calculator</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'">
+  <!-- The page ships no icon. This same-document reference fills the icon slot so the
+       browser never falls back to probing /favicon.ico: an empty href does not work,
+       and a data: icon is blocked by img-src 'self'. -->
+  <link rel="icon" href="#icon">
   <link rel="stylesheet" href="styles/app.css">
 </head>
 <body>

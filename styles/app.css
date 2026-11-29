@@ -3,8 +3,9 @@
 
   Every colour, spacing, radius and type value is a custom property declared once on
   :root and replaced inside prefers-color-scheme for the dark palette, so no rule body
-  below carries a literal colour, size or spacing. Viewport units, grid fractions and the
-  focus ring's own width and offset are the only lengths written inline.
+  below carries a literal colour, size or spacing. Viewport units, percentages, the
+  media-query breakpoints, grid fractions and the focus ring's own width and offset are
+  the only dimension values written inline.
 
   The page is one grid of four rows held to the viewport height; only history scrolls.
 */
@@ -188,6 +189,12 @@ body {
 .key--equals:active { background: var(--accent-active); }
 .key--clear:active { background: var(--danger-active); }
 
+/* Forced colours replace the accent and danger fills with the system's own, so the two
+   distinct keys take a doubled border where that colour cannot show. */
+@media (forced-colors: active) {
+  .key--equals, .key--clear { border-width: calc(var(--border-width) * 2); }
+}
+
 /* The ring is offset onto the page background rather than drawn on the key face:
    --focus equals --accent in both schemes, so a flush ring on = or AC would vanish
    into it, while the offset keeps --bg on both sides above the 3:1 non-text ratio. */
@@ -219,6 +226,13 @@ body {
 }
 
 .history li:last-child { border-block-end: none; }
+
+/* An overflowing strip is a keyboard focus stop, so it carries the keys' own ring;
+   tabindex="-1" would strand the older entries the stop exists to reach. */
+.history:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
 
 @media (max-width: 480px) {
   :root {
