@@ -30,7 +30,7 @@ function dispatch(key) {
  * The delegated click listener. A press resolves to the key named by its own `[data-key]`
  * attribute and a press landing outside a key is ignored. It neither suppresses the default
  * action nor stops propagation, so a click stays an ordinary click.
- * @param {MouseEvent} event The click event bubbled to the root.
+ * @param {MouseEvent} event The click event bubbled to the keypad container.
  * @returns {void} Nothing.
  */
 function handleClick(event) {
@@ -58,7 +58,8 @@ function handleKeyDown(event) {
 // The module script is deferred, so the markup is parsed and its hooks are present here;
 // rendering once on load gives the display its starting text and size tier before any input.
 if (root) {
-  root.addEventListener('click', handleClick);
+  const keypad = root.querySelector('[data-role="keypad"]');
+  if (keypad) keypad.addEventListener('click', handleClick);
   document.addEventListener('keydown', handleKeyDown);
   render(root, state);
 }
