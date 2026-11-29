@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Calculator integration gate</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- An empty icon keeps the browser from fetching a favicon this project does not ship. -->
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <h1>Calculator integration gate</h1>
+  <p id="result">RUNNING</p>
+  <ul id="failures"></ul>
+  <iframe id="app" src="../index.html" title="calculator under test" width="480" height="720"></iframe>
+  <script type="module">
+    // This harness frames the page it tests on the same origin, so it reads the frame's DOM and
+    // presses the frame's real buttons and real keys. It is not the shipped page and carries no
+    // policy of its own, which is what lets its inline script run. The end-to-end scenario asserts
+    // 259.5: under the normative grammar the fixed keystroke string evaluates to 4 + 512 × 0.5 − 0.5.
+    const scenarios = [], failures = [];
+    const scenario = (name, fn) => { scenarios.push({ name, fn }); };
+    try {
+      // The frame opens on a same-origin about:blank document that reports readyState "complete"
+      // as well, so the real document is recognized by its own URL before anything reads it.
+      const frame = document.getElementById('app');
+      const child = frame.contentDocument;
+      const loaded = child !== null && child.URL !== 'about:blank' && child.readyState === 'complete';
+      if (!loaded) await new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+      const doc = frame.contentDocument, win = frame.contentWindow;
+      const KEY_ORDER = ['AC', 'CE', '⌫', '(', '/', ')', '√', '^', '%', '*', '7', '8', '9', '±', '-', '4', '5', '6', '.', '+', '1', '2', '3', '0', '='];
+      const check = (label, actual, expected) => {
+        if (actual !== expected) throw new Error(label + ': expected ' + JSON.stringify(expected) + ', actual ' + JSON.stringify(actual));
+      };
+      const node = (selector) => doc.querySelector(selector);
+      const display = () => node('[data-role="display"]');
+      const displayLine = () => display().textContent;
+      const line = () => node('[data-role="expression"]').textContent;
+      const historyRows = () => Array.from(doc.querySelectorAll('[data-role="history"] li'));
+      const key = (name) => {
+        const button = node('[data-key="' + name + '"]');
+        if (button === null) throw new Error('no keypad button for key ' + JSON.stringify(name));
+        button.click();
+      };
+      const press = (keys) => { for (const name of keys) key(name); };
+      const keyboard = (name, init) => doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: name, bubbles: true, ...init }));
+      const reset = () => key('AC');
+
+      scenario('click path adds two digits', () => {
+        reset(); press(['2', '+', '3', '=']); check('display', displayLine(), '5');
+      });
+
+      scenario('keyboard path multiplies', () => {
+        reset(); for (const name of ['7', '*', '8', 'Enter']) keyboard(name);
+        check('display', displayLine(), '56');
+      });
+
+      scenario('clear all returns both lines to their start', () => {
+        reset(); check('display', displayLine(), '0'); check('expression line', line(), '');
+      });
+
+      scenario('clear entry drops only the trailing literal', () => {
+        reset(); press(['1', '2', '+', '3', '4']); key('CE');
+        check('expression line', line(), '12+'); check('display', displayLine(), '12');
+      });
+
+      scenario('backspace removes one character', () => {
+        reset(); press(['5', '5', '⌫']); check('display', displayLine(), '5');
+      });
+
+      scenario('sign toggles the trailing literal', () => {
+        reset(); press(['5', '±']); check('display', displayLine(), '-5');
+      });
+
+      scenario('division by zero reports its own message', () => {
+        reset(); press(['5', '/', '0', '=']);
+        check('display', displayLine(), 'Error'); check('expression line', line(), 'Cannot divide by zero');
+      });
+
+      // Deliberately continues the state the scenario above left behind, so it does not reset.
+      scenario('a digit recovers from an error', () => {
+        press(['7']); check('display', displayLine(), '7'); check('expression line', line(), '7');
+      });
+
+      scenario('an unclosed parenthesis reports its own message', () => {
+        reset(); press(['(', '2', '+', '3', '=']);
+        check('display', displayLine(), 'Error'); check('expression line', line(), 'Unclosed parenthesis');
+      });
+
+      scenario('overflow reports its own message', () => {
+        reset(); press(['9', '^', '9', '^', '9', '=']);
+        check('display', displayLine(), 'Error'); check('expression line', line(), 'Number out of range');
+      });
+
+      scenario('entry building keeps the operand visible', () => {
+        reset(); press(['1', '2', '*']);
+        check('display', displayLine(), '12'); check('expression line', line(), '12×');
+      });
+
+      scenario('the keypad holds all 25 keys once in keypad order', () => {
+        const buttons = Array.from(doc.querySelectorAll('[data-key]'));
+        check('key count', buttons.length, KEY_ORDER.length);
+        check('key order', JSON.stringify(buttons.map((button) => button.dataset.key)), JSON.stringify(KEY_ORDER));
+        for (const role of ['calculator', 'display', 'expression', 'keypad', 'history']) check('hook ' + role, node('[data-role="' + role + '"]') !== null, true);
+      });
+
+      // Tab order equals keypad order because every key is a native button, and that is how the
+      // two keys the shortcut map does not bind stay reachable from the keyboard.
+      scenario('focus traversal reaches every key in keypad order', () => {
+        win.focus();
+        for (const name of KEY_ORDER) {
+          const button = node('[data-key="' + name + '"]');
+          button.focus(); check('focused ' + name, doc.activeElement === button, true);
+        }
+      });
+
+      // Both unbound keys are activated from their own focused buttons. A synthetic keydown cannot
+      // trigger a button's default activation, so real Enter and Space activation of a focused key
+      // stays with the manual accessibility pass.
+      scenario('the unbound keys work from their focused buttons', () => {
+        reset(); press(['5']); const sign = node('[data-key="±"]'); sign.focus(); sign.click();
+        check('sign from the focused key', displayLine(), '-5');
+        reset(); press(['3']); const root = node('[data-key="√"]'); root.focus(); root.click();
+        check('root from the focused key', line(), '3×√');
+      });
+
+      scenario('the display tier follows the text length', () => {
+        reset(); press(Array(12).fill('9')); check('lg tier', display().dataset.size, 'lg');
+        press(Array(8).fill('9')); check('md tier', display().dataset.size, 'md');
+        press(Array(8).fill('9')); check('sm tier', display().dataset.size, 'sm');
+        check('typed literal', displayLine(), '9'.repeat(28));
+      });
+
+      // History cannot be cleared from the page, so the count is asserted as a delta.
+      scenario('history records both calculations newest first', () => {
+        reset(); const before = historyRows().length;
+        press(['3', '+', '4', '=']); press(['1', '0', '*', '2', '=']);
+        const rows = historyRows(); check('history growth', rows.length - before, 2);
+        check('newest row', rows[0].textContent, '10×2 = 20'); check('row after it', rows[1].textContent, '3+4 = 7');
+      });
+
+      scenario('history rows hold no interactive element', () => {
+        check('no link or button', node('[data-role="history"] a, [data-role="history"] button'), null);
+      });
+
+      scenario('escape, delete, x and backspace map to their keys', () => {
+        reset(); press(['5']); keyboard('Escape'); check('escape clears all', displayLine(), '0');
+        reset(); press(['1', '2', '+', '3', '4']); keyboard('Delete'); check('delete clears the entry', line(), '12+');
+        reset(); press(['6']); keyboard('x'); press(['7']); keyboard('Enter'); check('x multiplies', displayLine(), '42');
+        reset(); press(['5', '5']); keyboard('Backspace'); check('backspace deletes', displayLine(), '5');
+      });
+
+      scenario('modified keys are ignored', () => {
+        reset(); press(['5']); keyboard('7', { ctrlKey: true }); check('display', displayLine(), '5');
+      });
+
+      // Last on purpose: it leaves the frame showing its result for the manual check.
+      scenario('the end-to-end keystroke string reaches 259.5', () => {
+        reset(); press(['√', '(', '9', '+', '7', ')', '+', '2', '^', '3', '^', '2', '*', '5', '0', '%', '-', '(', '4', '/', '8', ')', '=']);
+        check('display', displayLine(), '259.5');
+        check('newest history row', historyRows()[0].textContent, '√(9+7)+2^3^2×50%−(4÷8) = 259.5');
+      });
+
+      for (const { name, fn } of scenarios) {
+        try { await fn(); } catch (error) { failures.push(name + ' — ' + (error?.message ?? error)); }
+      }
+    } catch (error) {
+      failures.push('harness startup — ' + (error?.message ?? error));
+    }
+
+    document.getElementById('result').textContent = (failures.length === 0 ? 'PASS ' : 'FAIL ')
+      + (scenarios.length - failures.length) + '/' + scenarios.length;
+    for (const failure of failures) {
+      const item = document.createElement('li');
+      item.textContent = failure;
+      document.getElementById('failures').append(item);
+    }
+  </script>
+</body>
+</html>
